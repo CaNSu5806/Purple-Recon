@@ -16,100 +16,39 @@ from purple_recon.analysis.scan_detector import detect_scan_patterns
 from purple_recon.reporting.pcap_report_builder import build_pcap_report
 from purple_recon.analysis.correlator import correlate_recon_and_pcap
 from purple_recon.reporting.purple_html_report import build_purple_html_report
+from purple_recon.core.scan_service import perform_scan
 
 
 def run_scan(target):
     """
-    Run the complete PurpleRecon scanning workflow.
+    Run the PurpleRecon scanning workflow through the scan service.
     """
 
     print("[*] PurpleRecon")
 
-    # Load PurpleRecon settings from config.yaml.
-    config = load_config()
+    result = perform_scan(target)
 
-    # Run Nmap using scanner settings from the configuration file.
-    xml_output = run_nmap(
-        target,
-        config["scanner"]
-    )
-
-    if not xml_output:
+    if not result:
+        print("[!] Scan could not be completed.")
         return
-
-    # Convert raw Nmap XML into structured scan data.
-    scan_data = parse_nmap_xml(xml_output)
-    
-    # Generate the offensive/reconnaissance analysis layers.
-    events = generate_security_events(scan_data)
-    risk_findings = analyze_risk(scan_data)
-    attack_mappings = map_attack_context(scan_data)
-
-    # Build a unified report containing all analysis layers.
-    report = build_report(
-        scan_data,
-        events,
-        risk_findings,
-        attack_mappings
-    )
-    
-    # Convert the unified report into a human-readable HTML report.
-    html_report = build_html_report(report)
 
     print("[+] Scan completed successfully.\n")
 
-    # Show structured scan results in the terminal.
-    print(json.dumps(scan_data, indent=4))
+    print(json.dumps(result["scan"], indent=4))
 
     print("\n[+] Risk findings:")
-    print(json.dumps(risk_findings, indent=4))
+    print(json.dumps(result["risk_findings"], indent=4))
 
-    # Use the parsed target value for generated output filenames.
-    target_value = scan_data.get("target")
+    files = result["files"]
 
-    # Save each PurpleRecon data layer separately.
-    scan_filepath = save_json(
-        scan_data,
-        target_value,
-        "scan"
-    )
+    print(f"\n[+] Scan results saved to {files['scan']}")
+    print(f"[+] Security events saved to {files['events']}")
+    print(f"[+] Risk findings saved to {files['risk']}")
+    print(f"[+] ATT&CK context saved to {files['attack']}")
+    print(f"[+] Unified report saved to {files['report']}")
+    print(f"[+] HTML report saved to {files['html']}")
 
-    events_filepath = save_json(
-        events,
-        target_value,
-        "events"
-    )
-
-    risk_filepath = save_json(
-        risk_findings,
-        target_value,
-        "risk"
-    )
-
-    attack_filepath = save_json(
-        attack_mappings,
-        target_value,
-        "attack"
-    )
-
-    report_filepath = save_json(
-        report,
-        target_value,
-        "report"
-    )
-    
-    
-    html_filepath = save_html(
-    html_report,
-    target_value
-    )
-
-    print(f"\n[+] Scan results saved to {scan_filepath}")
-    print(f"[+] Security events saved to {events_filepath}")
-    print(f"[+] Risk findings saved to {risk_filepath}")
-    print(f"[+] ATT&CK context saved to {attack_filepath}")
-    print(f"[+] Unified report saved to {report_filepath}")
-    print(f"[+] HTML report saved to {html_filepath}")
+    return result
     
     
 def run_pcap_analysis(pcap_path):
@@ -161,15 +100,11 @@ def run_pcap_analysis(pcap_path):
         "pcap_report"
     )
     
-    purple_report_filepath = save_json(
-        purple_report,
-        target_value,
-        "purple_report"
-    )
 
     print(f"\n[+] Parsed packet data saved to {pcap_data_filepath}")
     print(f"[+] PCAP findings saved to {pcap_findings_filepath}")
     print(f"[+] PCAP report saved to {pcap_report_filepath}")
+    
 
 def run_correlation(target, pcap_path):
     """
