@@ -10,10 +10,7 @@ from purple_recon.utils.output_manager import save_json, save_html
 from purple_recon.analysis.attack_mapper import map_attack_context
 from purple_recon.reporting.report_builder import build_report
 from purple_recon.utils.config_loader import load_config
-from purple_recon.recon.tshark import analyze_pcap
-from purple_recon.parsers.pcap_parser import parse_tshark_output
-from purple_recon.analysis.scan_detector import detect_scan_patterns
-from purple_recon.reporting.pcap_report_builder import build_pcap_report
+from purple_recon.core.pcap_service import perform_pcap_analysis
 from purple_recon.analysis.correlator import correlate_recon_and_pcap
 from purple_recon.reporting.purple_html_report import build_purple_html_report
 from purple_recon.core.scan_service import perform_scan
@@ -53,58 +50,33 @@ def run_scan(target):
     
 def run_pcap_analysis(pcap_path):
     """
-    Run the PurpleRecon defensive PCAP analysis workflow.
+    Run the PurpleRecon defensive PCAP analysis workflow
+    through the PCAP analysis service.
     """
 
     print("[*] PurpleRecon - PCAP Analysis")
     print(f"[*] Capture: {pcap_path}")
 
-    raw_output = analyze_pcap(pcap_path)
+    result = perform_pcap_analysis(pcap_path)
 
-    if not raw_output:
+    if not result:
         print("[!] No packet data could be extracted.")
         return
 
-    packets = parse_tshark_output(raw_output)
+    packets = result["packets"]
+    findings = result["findings"]
+    files = result["files"]
 
     print(f"[+] Parsed {len(packets)} packets.")
 
-    findings = detect_scan_patterns(packets)
-
-    # Build a high-level defensive report from the analyzed capture.
-    pcap_report = build_pcap_report(
-    pcap_path,
-    packets,
-    findings
-    )
-    
     print("\n[+] Scan detection findings:")
     print(json.dumps(findings, indent=4))
 
-    # Save parsed packet data and findings separately.
-    pcap_data_filepath = save_json(
-        packets,
-        "pcap",
-        "pcap_packets"
-    )
+    print(f"\n[+] Parsed packet data saved to {files['packets']}")
+    print(f"[+] PCAP findings saved to {files['findings']}")
+    print(f"[+] PCAP report saved to {files['report']}")
 
-    pcap_findings_filepath = save_json(
-        findings,
-        "pcap",
-        "pcap_findings"
-    )
-    
-    pcap_report_filepath = save_json(
-        pcap_report,
-        "pcap",
-        "pcap_report"
-    )
-    
-
-    print(f"\n[+] Parsed packet data saved to {pcap_data_filepath}")
-    print(f"[+] PCAP findings saved to {pcap_findings_filepath}")
-    print(f"[+] PCAP report saved to {pcap_report_filepath}")
-    
+    return result
 
 def run_correlation(target, pcap_path):
     """
